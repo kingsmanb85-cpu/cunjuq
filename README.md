@@ -7,6 +7,43 @@
 
 ---
 
+## Development setup
+
+The Phase 2 foundation is an Expo Router application using React Native,
+TypeScript and Android package `com.cunjuq.app`.
+
+```bash
+npm install
+npm run typecheck
+npm test
+npm run lint
+npm start
+npm run export:android
+```
+
+The owner-created Supabase project URL and publishable key belong only in the
+ignored local `.env` file. The app reads them at Expo build time; never add a
+service-role key or database password to the mobile application or Git.
+
+## Phase 2 status
+
+Phase 2 is complete and approved. The working foundation includes Expo Router,
+the Android package `com.cunjuq.app`, English/Somali language switching,
+persistent hydrated language preferences, reusable theme components, welcome
+and onboarding screens, tab navigation, the About page and an optimized copy of
+the supplied founder photograph. The original `19659.jpg`, `19653.mp4` and
+`19656.mp4` files remain preserved unchanged.
+
+## Phase 3 status
+
+Registration, login, logout, password recovery, encrypted local session
+persistence, profile editing, public-profile discovery and three bilingual
+challenges are implemented. The configured Supabase Auth health endpoint was
+reachable during the latest check, but no user sign-in was attempted. The
+profile migration and Edge Functions remain local and undispatched; live profile,
+username reservation and media behavior still require owner-approved deployment.
+See [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md) for dashboard settings.
+
 # ENGLISH
 
 ## 1. Project Overview
@@ -171,10 +208,10 @@ Use compatible stable versions of:
 | Expo | Application development |
 | TypeScript | Programming language |
 | Expo Router | Navigation |
-| Firebase Authentication | User authentication |
-| Cloud Firestore | Database |
-| Firebase Storage | Image storage |
-| Firebase Cloud Functions | Trusted server-side operations |
+| Supabase Auth | User authentication |
+| Supabase PostgreSQL | Database |
+| Supabase Storage | Image storage |
+| Supabase Edge Functions | Trusted server-side operations |
 | Expo Image Picker | Image selection |
 | Expo Image Manipulator | Image processing |
 | Expo Secure Store | Secure local storage |
@@ -325,7 +362,7 @@ Include:
 
 ## 8. Authentication
 
-Use Firebase Authentication.
+Use Supabase Auth.
 
 Implement:
 
@@ -338,54 +375,22 @@ Implement:
 - Authentication error handling.
 - Account deletion.
 
-Never store passwords in Firestore or plaintext.
+Never store passwords in PostgreSQL or plaintext.
 
-Never include Firebase service-account private keys in the mobile application.
+Never include Supabase secret/service-role keys in the mobile application.
 
 ## 9. Database Architecture
 
-Use Cloud Firestore.
+Use Supabase PostgreSQL with separate `profiles_private`, `public_profiles`,
+and `username_reservations` tables. Supabase Auth owns credentials and email;
+profile tables must not contain passwords or private email fields. The initial
+local migration is
+`supabase/migrations/20261224000000_initial_profile_security.sql`.
 
-Suggested collections:
-
-```text
-users/
-usernames/
-reports/
-blocks/
-```
-
-### User Document
-
-Use the Firebase Authentication UID as the user document ID.
-
-Example:
-
-```json
-{
-  "uid": "firebase-user-uid",
-  "fullName": "Example User",
-  "username": "exampleuser",
-  "bio": {
-    "en": "Welcome to my professional profile.",
-    "so": "Ku soo dhawoow boggeyga xirfadeed."
-  },
-  "professionalTitle": "Automotive Mechanic",
-  "profession": "Mechanic",
-  "skills": [
-    "Vehicle Repair",
-    "Maintenance"
-  ],
-  "photoURL": "https://example.com/profile.jpg",
-  "isPublic": true,
-  "createdAt": "server timestamp",
-  "updatedAt": "server timestamp"
-}
-```
-
-This is an illustrative schema, not a complete production security design.
-
-Separate private account information from publicly accessible profile information.
+Public profile fields include username, full name, bilingual biography,
+professional title, profession, skills, avatar storage path and visibility.
+Private settings remain owner-only under RLS. The public and private profile
+schema must be reviewed before deployment.
 
 ### Username Management
 
@@ -395,19 +400,20 @@ Implement:
 - Case-insensitive uniqueness.
 - Reserved username protection.
 - Secure username reservations.
-- Atomic transactions.
-- Username changes.
-- Safe release of old usernames.
+- Trusted Edge Function and atomic database transaction.
+- Username changes through a trusted operation.
+- Safe release of old usernames through the same trusted operation.
 
 Never rely only on frontend validation.
 
-## 10. Firebase Security
+## 10. Supabase Security
 
 Create:
 
-- `firestore.rules`
-- `storage.rules`
-- `firebase.json`
+- `supabase/migrations/`
+- Database and Storage policies in reviewed migrations
+- `supabase/config.toml`
+- `supabase/functions/`
 
 Requirements:
 
@@ -422,9 +428,10 @@ Requirements:
 - Protect account deletion.
 - Restrict administrative operations.
 
-Test security rules using Firebase Emulator Suite.
+Test Row Level Security and Storage policies using the Supabase local
+development stack.
 
-Never use unrestricted public read/write rules.
+Never use unrestricted public read/write policies.
 
 ## 11. Profile Image Management
 
@@ -437,7 +444,7 @@ Implement:
 - Image preview.
 - Cropping.
 - Compression.
-- Firebase Storage upload.
+- Supabase Storage upload.
 - Upload progress.
 - Image replacement.
 - Default avatar.
@@ -466,7 +473,7 @@ Only public profiles may appear in discovery.
 
 Never expose private profiles or private account information through search results.
 
-Document the required Firestore indexes and query strategy.
+Document the required PostgreSQL indexes and query strategy.
 
 Evaluate a dedicated search service if advanced full-text search becomes necessary.
 
@@ -557,7 +564,7 @@ cunjuq/
 ├── contexts/
 ├── hooks/
 ├── services/
-│   ├── firebase.ts
+│   ├── supabase.ts
 │   ├── auth.ts
 │   ├── profiles.ts
 │   └── storage.ts
@@ -567,10 +574,10 @@ cunjuq/
 │   ├── en/
 │   └── so/
 ├── docs/
-├── functions/
-├── firestore.rules
-├── storage.rules
-├── firebase.json
+├── supabase/
+│   ├── migrations/
+│   └── functions/
+├── supabase/config.toml
 ├── app.json
 ├── eas.json
 ├── package.json
@@ -588,19 +595,16 @@ The coding agent may improve the architecture while maintaining clear separation
 Create `.env.example`:
 
 ```env
-EXPO_PUBLIC_FIREBASE_API_KEY=
-EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN=
-EXPO_PUBLIC_FIREBASE_PROJECT_ID=
-EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET=
-EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=
-EXPO_PUBLIC_FIREBASE_APP_ID=
+EXPO_PUBLIC_SUPABASE_URL=
+EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
 ```
 
 Document how to configure these values locally and in EAS.
 
-Firebase client configuration must be protected by proper security rules.
+The Supabase URL and publishable key are public client configuration; enforce
+access with Row Level Security and Storage policies.
 
-Never commit private credentials or service-account keys.
+Never commit private credentials or service-role keys.
 
 ## 17. Android Configuration
 
@@ -639,18 +643,18 @@ The development environment should include:
 - Consistent package manager.
 - Expo tooling.
 - TypeScript tooling.
-- Firebase CLI.
+- Supabase CLI.
 - Useful VS Code extensions.
 
 Provide instructions for:
 
 - Opening Codespaces.
 - Installing dependencies.
-- Configuring Firebase.
+- Configuring Supabase.
 - Starting Expo.
 - Running the application on an Android device.
 - Running tests.
-- Running Firebase emulators.
+- Running Supabase local development stack.
 - Preparing EAS builds.
 
 Codespaces is the development environment; it does not automatically provide a native Android emulator.
@@ -699,8 +703,8 @@ Test all essential functionality:
 - Language persistence.
 - Invalid inputs.
 - Network failures.
-- Security rules.
-- Storage rules.
+- Row Level Security policies.
+- Storage policies.
 - Reporting.
 - Blocking.
 - Account deletion.
@@ -782,13 +786,13 @@ Every phase requires a report documenting:
 - Founder story.
 - Three optimized original photographs, if supplied.
 - Registration and login.
-- Firebase integration.
+- Supabase integration.
 - Public profile system.
 - Profile editing.
 - Profile picture uploads.
 - Search and discovery.
 - Privacy controls.
-- Security rules.
+- Row Level Security policies.
 - Moderation features.
 - Application icon.
 - Splash screen.
@@ -826,7 +830,7 @@ Make small, reviewable changes.
 
 Keep the project installable and buildable throughout development.
 
-If Firebase configuration, domain ownership, signing credentials or external services are missing, explain the exact owner actions required.
+If Supabase configuration, domain ownership, signing credentials or external services are missing, explain the exact owner actions required.
 
 ## 25. Final Mission
 
@@ -957,10 +961,10 @@ Qoraalka asalka ah ee isticmaalaha lama beddeli karo turjumaad otomaatig ah iyad
 - Expo.
 - TypeScript.
 - Expo Router.
-- Firebase Authentication.
-- Cloud Firestore.
-- Firebase Storage.
-- Firebase Cloud Functions.
+- Supabase Auth.
+- Supabase PostgreSQL.
+- Supabase Storage.
+- Supabase Edge Functions.
 - Expo Image Picker.
 - Expo Secure Store.
 - Expo Application Services.

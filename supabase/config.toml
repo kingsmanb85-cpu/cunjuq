@@ -1,0 +1,18 @@
+project_id = "cunjuq"
+
+[auth]
+enabled = true
+site_url = "cunjuq://auth/login"
+additional_redirect_urls = [
+  "cunjuq://auth/login",
+  "cunjuq://auth/reset-password",
+]
+
+[functions.reserve-username]
+verify_jwt = true
+
+[functions.public-profile-media]
+verify_jwt = false
+
+[functions.delete-account]
+verify_jwt = true

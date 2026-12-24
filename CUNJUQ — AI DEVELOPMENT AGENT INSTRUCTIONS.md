@@ -8,13 +8,13 @@
 **Languages:** Somali and English  
 **Primary Platform:** Android  
 **Development Environment:** GitHub Codespaces  
-**Technology:** React Native, Expo, TypeScript and Firebase
+**Technology:** React Native, Expo, TypeScript and Supabase
 
 ---
 
 # 1. YOUR ROLE
 
-You are the lead software architect, senior React Native developer, UI/UX designer, Firebase engineer, security engineer and quality assurance engineer responsible for developing CUNJUQ.
+You are the lead software architect, senior React Native developer, UI/UX designer, Supabase engineer, security engineer and quality assurance engineer responsible for developing CUNJUQ.
 
 Your responsibility is to build a complete, modern, secure, professional and production-ready application.
 
@@ -172,13 +172,13 @@ Use the following architecture unless repository inspection identifies a concret
 | Framework | Expo |
 | Language | TypeScript |
 | Navigation | Expo Router |
-| Authentication | Firebase Authentication |
-| Database | Cloud Firestore |
-| Image storage | Firebase Storage |
+| Authentication | Supabase Auth |
+| Database | Supabase PostgreSQL |
+| Image storage | Supabase Storage |
 | Image selection | Expo Image Picker |
 | Image processing | Expo Image Manipulator |
 | Secure local storage | Expo Secure Store |
-| Backend trusted operations | Firebase Cloud Functions |
+| Backend trusted operations | Supabase Edge Functions |
 | Android build | EAS Build |
 | Distribution | Google Play |
 
@@ -230,20 +230,20 @@ cunjuq/
 ├── locales/
 │   ├── en/
 │   └── so/
-├── services/
-│   ├── firebase/
+├── src/
+│   ├── supabase/
 │   ├── authentication/
 │   ├── profiles/
 │   ├── discovery/
 │   └── moderation/
 ├── types/
 ├── utils/
-├── functions/
 ├── docs/
 ├── tests/
-├── firestore.rules
-├── storage.rules
-├── firebase.json
+├── supabase/
+│   ├── config.toml
+│   ├── migrations/
+│   └── functions/
 ├── app.json
 ├── eas.json
 ├── .env.example
@@ -375,7 +375,7 @@ Usernames must be:
 - Validated before reservation.
 - Protected against duplicate registrations.
 
-Use a trusted backend operation or secure Firestore transaction to reserve usernames.
+Use a trusted Edge Function and PostgreSQL transaction to reserve usernames.
 
 Do not rely exclusively on frontend validation.
 
@@ -392,11 +392,11 @@ Implement:
 - Account deletion.
 - Secure authentication state management.
 
-Use Firebase Authentication.
+Use Supabase Auth.
 
 Never store plaintext passwords.
 
-Never expose administrative credentials or service-account keys in the mobile application.
+Never expose administrative credentials or service-role keys in the mobile application.
 
 # 10. DISCOVERY AND SEARCH
 
@@ -417,7 +417,7 @@ Requirements:
 - Empty results.
 - Network error handling.
 - Respect for private profile settings.
-- Appropriate Firestore indexes.
+- Appropriate PostgreSQL indexes.
 
 Do not expose private profile information through search results.
 
@@ -578,67 +578,39 @@ Ensure Somali text displays correctly on Android.
 
 Use appropriate date and number formatting.
 
-# 13. FIREBASE DATABASE DESIGN
+# 13. SUPABASE DATABASE DESIGN
 
-Use Cloud Firestore with clear separation between public and private information.
+Use Supabase PostgreSQL with clear separation between public and private information.
 
-Suggested collections:
+Suggested tables:
 
 ```text
-users/
-usernames/
-reports/
-blocks/
+profiles_private
+public_profiles
+username_reservations
+reports
+blocks
 ```
 
-Suggested user structure:
+Supabase Auth owns credentials and email. The initial local schema migration is
+`supabase/migrations/20261224000000_initial_profile_security.sql`.
+
+The public profile table may contain:
 
 ```ts
 {
-  uid: string;
-
+  user_id: string;
   username: string;
-
   fullName: string;
-
-  profileImageUrl?: string;
-
-  coverImageUrl?: string;
-
-  headline?: {
-    en?: string;
-    so?: string;
-  };
-
   bio?: {
     en?: string;
     so?: string;
   };
-
+  professionalTitle?: string;
   profession?: string;
-
   skills?: string[];
-
-  experience?: [];
-
-  education?: [];
-
-  portfolio?: [];
-
-  location?: {
-    country?: string;
-    city?: string;
-  };
-
-  privacy: {
-    isPublic: boolean;
-  };
-
-  preferredLanguage: "en" | "so";
-
-  createdAt: Timestamp;
-
-  updatedAt: Timestamp;
+  avatarPath?: string;
+  isPublic: boolean;
 }
 ```
 
@@ -654,8 +626,8 @@ Security is mandatory.
 
 Implement:
 
-- Secure Firestore rules.
-- Secure Storage rules.
+- Secure Row Level Security policies.
+- Secure Storage policies.
 - Authentication checks.
 - Ownership validation.
 - Server-side validation where required.
@@ -666,19 +638,19 @@ Implement:
 - Safe account deletion.
 - Appropriate error handling.
 
-Never deploy unrestricted Firestore or Storage rules.
+Never disable or bypass PostgreSQL Row Level Security or Storage policies.
 
-Never use rules equivalent to allowing every user to read and write all data.
+Never use policies equivalent to allowing every user to read and write all data.
 
-Do not place Firebase service-account credentials in the application.
+Do not place Supabase secret/service-role credentials in the application.
 
 Do not commit `.env` files containing secrets.
 
 Use `.env.example` for documenting required configuration.
 
-Do not expose private profiles through direct document access, search or storage URLs.
+Do not expose private profiles through direct table access, search or Storage URLs.
 
-Review all security rules before production.
+Review all Row Level Security and Storage policies before production.
 
 # 15. CONTENT MODERATION AND USER SAFETY
 
@@ -756,8 +728,8 @@ Test:
 - Restart functionality.
 
 ## Security
-- Firestore rules.
-- Storage rules.
+- Row Level Security policies.
+- Storage policies.
 - Unauthorized access.
 - Private information protection.
 - Account deletion.
@@ -823,15 +795,11 @@ The production build should use an Android App Bundle (AAB).
 Create `.env.example`:
 
 ```env
-EXPO_PUBLIC_FIREBASE_API_KEY=
-EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN=
-EXPO_PUBLIC_FIREBASE_PROJECT_ID=
-EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET=
-EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=
-EXPO_PUBLIC_FIREBASE_APP_ID=
+EXPO_PUBLIC_SUPABASE_URL=
+EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
 ```
 
-Never invent Firebase project credentials.
+Never invent Supabase project credentials.
 
 If configuration is missing, document exactly what the owner must provide.
 
@@ -882,7 +850,7 @@ Implement complete personal and professional profiles, images, bilingual content
 Implement public profile discovery and search.
 
 ## Phase 6 — Security
-Implement and verify Firestore rules, Storage rules, privacy, reports, blocks and account deletion.
+Implement and verify Row Level Security policies, Storage policies, privacy, reports, blocks and account deletion.
 
 ## Phase 7 — Skill Challenge and Testing
 Implement the CUNJUQ Skill Challenge and perform the required testing across the application.
@@ -974,7 +942,7 @@ Explicit approval is required before:
 
 - Publishing the application.
 - Submitting an application to Google Play.
-- Changing production Firebase configuration.
+- Changing production Supabase configuration.
 - Deleting production data.
 - Purchasing or configuring a domain.
 - Making significant changes to the approved product identity.
