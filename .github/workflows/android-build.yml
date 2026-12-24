@@ -18,7 +18,12 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - uses: actions/setup-java@v4
+      - run: npm ci
+      - name: Check public build configuration without printing values
+        run: |
+          node -e "for (const name of ['EXPO_PUBLIC_SUPABASE_URL','EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY']) if (!process.env[name]) { console.error('Missing Actions variable: ' + name); process.exitCode = 1; }"
+      - run: npx expo prebuild --platform android --no-install
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -32,11 +37,6 @@ jobs:
             ndk;27.1.12297006
           accept-android-sdk-licenses: true
           log-accepted-android-sdk-licenses: false
-      - run: npm ci
-      - name: Check public build configuration without printing values
-        run: |
-          node -e "for (const name of ['EXPO_PUBLIC_SUPABASE_URL','EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY']) if (!process.env[name]) { console.error('Missing Actions variable: ' + name); process.exitCode = 1; }"
-      - run: npx expo prebuild --platform android --no-install
       - name: Build debug APK
         run: cd android && ./gradlew :app:assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
